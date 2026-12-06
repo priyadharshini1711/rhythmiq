@@ -1,0 +1,213 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Design tokens. Every colour, radius, shadow, spacing step and motion timing lives here, so the theme
+ * can be changed in one place. Colours are "R G B" triplets so Tailwind can add opacity (bg-accent/40).
+ */
+:root {
+  color-scheme: light;
+  /* Surfaces: soft lavender page, white cards, lilac wells. */
+  --bg: 248 245 255;
+  --surface: 255 255 255;
+  --sunken: 242 236 253;
+  --line: 229 220 247;
+  /* Text: deep purple, all AA on white and on the page background. */
+  --ink: 38 22 70;
+  --muted: 88 72 120;
+  --faint: 112 98 145;
+  /* Brand purple (white text on it is 5.7:1), its deep shade and its lavender tint. */
+  --accent: 124 58 237;
+  --accent-deep: 91 33 182;
+  --accent-ink: 255 255 255;
+  --accent-soft: 237 228 255;
+  --personal: 192 38 211;
+  --professional: 217 79 30;
+  --good: 21 128 61;
+  --warning: 161 98 7;
+  --serious: 194 65 12;
+  --critical: 190 18 60;
+  /* Chart series, fixed order. */
+  --s1: #7c3aed;
+  --s2: #db2777;
+  --s3: #0d9488;
+  --grid: #ece5f8;
+
+  --radius-sm: 10px;   /* chips, small controls */
+  --radius-md: 14px;   /* buttons, inputs, list rows */
+  --radius-lg: 20px;   /* cards */
+  --radius-xl: 26px;   /* sheets and modals */
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  --shadow-card: 0 1px 2px rgb(76 29 149 / 0.05), 0 4px 14px -6px rgb(76 29 149 / 0.10);
+  --shadow-hover: 0 2px 4px rgb(76 29 149 / 0.06), 0 10px 24px -10px rgb(76 29 149 / 0.22);
+  --shadow-pop: 0 18px 40px -12px rgb(46 16 101 / 0.35), 0 4px 10px rgb(46 16 101 / 0.10);
+
+  --ease: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --dur-slow: 420ms;
+}
+
+/* Dark: deep indigo-violet night, neon violet and magenta accents, softly glowing. The default theme. */
+.dark {
+  color-scheme: dark;
+  --bg: 14 10 32;
+  --surface: 27 20 54;
+  --sunken: 37 28 72;
+  --line: 66 51 116;
+  --ink: 246 242 255;
+  --muted: 200 190 235;
+  --faint: 163 150 210;
+  --accent: 177 140 255;
+  --accent-deep: 214 190 255;
+  --accent-ink: 20 8 48;
+  --accent-soft: 58 38 112;
+  --personal: 240 125 250;
+  --professional: 255 160 90;
+  --good: 74 222 128;
+  --warning: 250 204 21;
+  --serious: 251 146 60;
+  --critical: 251 113 133;
+  --s1: #a78bfa;
+  --s2: #f472b6;
+  --s3: #22d3ee;
+  --grid: #2c2257;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 10px 30px -14px rgb(0 0 0 / 0.7);
+  --shadow-hover: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 14px 36px -12px rgb(124 58 237 / 0.45);
+  --shadow-pop: 0 24px 60px -16px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(167 139 250 / 0.15);
+}
+
+/* Brand gradient and glow, shared by both themes. */
+:root {
+  --brand-from: #7c3aed;
+  --brand-to: #c026d3;
+  --brand-gradient: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+  --glow: 0 8px 24px -8px rgb(168 85 247 / 0.55);
+}
+
+html, body, #root { height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  @apply bg-bg text-ink font-sans antialiased;
+  font-size: 15px;
+  line-height: 1.5;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+/* Soft violet and magenta light pooling behind the content, like the glow of a night-mode dashboard. */
+.dark body {
+  background-image:
+    radial-gradient(60rem 40rem at 85% -10%, rgb(124 58 237 / 0.28), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, rgb(192 38 211 / 0.18), transparent 60%);
+  background-attachment: fixed;
+}
+body {
+  background-image: radial-gradient(50rem 32rem at 90% -10%, rgb(167 139 250 / 0.22), transparent 60%);
+  background-attachment: fixed;
+}
+
+:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: var(--radius-sm); }
+
+@layer components {
+  .card { @apply bg-surface border border-line/70 rounded-xl2 shadow-card; transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+  .card-hover:hover { box-shadow: var(--shadow-hover); border-color: rgb(var(--accent) / 0.35); }
+  /* Dark cards: a faint top-lit gradient and a violet hairline, so they float on the night background. */
+  .dark .card { background-image: linear-gradient(180deg, rgb(255 255 255 / 0.035), transparent 40%); border-color: rgb(var(--line) / 0.75); }
+  .brand-text { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .glow { box-shadow: var(--glow); }
+  /* 16px on phones stops iOS from zooming into focused fields. */
+  .field {
+    @apply w-full rounded-lg border border-line bg-surface px-3.5 py-2 text-base sm:text-sm text-ink placeholder:text-faint
+      focus:outline-none focus:ring-4 focus:ring-accent/15 focus:border-accent disabled:opacity-60;
+    min-height: 42px;
+    transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium select-none
+      disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap;
+    min-height: 40px;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  }
+  .btn:not(:disabled):active { transform: scale(0.97); }
+  .btn-primary { @apply btn text-white; background: var(--brand-gradient); box-shadow: var(--glow); }
+  .btn-primary:not(:disabled):hover { filter: brightness(1.08) saturate(1.05); }
+  .btn-ghost { @apply btn text-muted hover:bg-accent-soft/70 hover:text-ink; }
+  .btn-outline { @apply btn border border-line bg-surface text-ink hover:bg-accent-soft/60 hover:border-accent/40; }
+  .btn-danger { @apply btn border border-line bg-surface text-critical hover:bg-critical/10; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-muted bg-sunken whitespace-nowrap; }
+  .h-page { @apply text-xl sm:text-2xl font-semibold tracking-tight; }
+  .h-card { @apply text-sm font-semibold tracking-tight; }
+  .label { @apply block text-xs font-medium text-muted mb-1; }
+  .segmented { @apply inline-flex rounded-lg bg-sunken p-1 text-sm max-w-full overflow-x-auto; }
+  .segmented > button { @apply rounded-md px-3 py-1 font-medium text-muted whitespace-nowrap; min-height: 32px; transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
+  .segmented > button[aria-pressed='true'], .segmented > button[aria-selected='true'] { @apply bg-surface text-accent-deep shadow-card; }
+  .dark .segmented > button[aria-pressed='true'], .dark .segmented > button[aria-selected='true'] { background: rgb(var(--accent-soft)); color: rgb(var(--ink)); }
+  .row { @apply rounded-md; transition: background-color var(--dur-fast) var(--ease), opacity var(--dur) var(--ease); }
+  .row:hover { background: rgb(var(--accent-soft) / 0.55); }
+}
+
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+.safe-top { padding-top: env(safe-area-inset-top); }
+
+.fade-in { animation: fade-in var(--dur-fast) ease-out; }
+.sheet-in { animation: sheet-in var(--dur) var(--ease); }
+.rise-in { animation: rise-in var(--dur) var(--ease) both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-in { from { transform: translateY(14px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes rise-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Check-off: the box pops, a ring ripples out, and the tick draws itself. */
+.check-pop { animation: check-pop var(--dur-slow) var(--ease-bounce); }
+.check-pop::after {
+  content: ''; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid rgb(var(--accent));
+  animation: check-ring var(--dur-slow) ease-out forwards; pointer-events: none;
+}
+.check-draw path, .check-draw polyline { stroke-dasharray: 24; stroke-dashoffset: 24; animation: check-draw var(--dur) var(--ease) 60ms forwards; }
+@keyframes check-pop { 0% { transform: scale(0.7); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes check-ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(2.1); opacity: 0; } }
+@keyframes check-draw { to { stroke-dashoffset: 0; } }
+/* The struck-through line slides across instead of appearing at once. */
+.strike { background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1.5px; transition: background-size var(--dur) var(--ease), color var(--dur) var(--ease); }
+.strike.is-done { background-size: 100% 1.5px; color: rgb(var(--muted)); }
+
+/* A little burst of sparkles when a whole list is finished. */
+.celebrate { animation: celebrate 900ms var(--ease-bounce); }
+@keyframes celebrate { 0% { transform: scale(0.9); opacity: 0; } 40% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); } }
+.spark { position: absolute; width: 6px; height: 6px; border-radius: 999px; animation: spark 800ms ease-out forwards; }
+@keyframes spark { from { transform: translate(0, 0) scale(1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
+
+.dark .chart-line { filter: drop-shadow(0 0 6px currentColor); }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in, .sheet-in, .rise-in, .check-pop, .check-pop::after, .celebrate, .spark { animation: none; }
+  .check-draw path, .check-draw polyline { animation: none; stroke-dashoffset: 0; }
+  * { transition: none !important; }
+}
+
+/* Markdown output in ideas */
+.prose-lite { overflow-wrap: anywhere; }
+.prose-lite > * + * { margin-top: 0.6em; }
+.prose-lite h1 { @apply text-lg font-semibold; }
+.prose-lite h2 { @apply text-base font-semibold; }
+.prose-lite h3 { @apply text-sm font-semibold; }
+.prose-lite ul { @apply list-disc pl-5; }
+.prose-lite ol { @apply list-decimal pl-5; }
+.prose-lite a { @apply text-accent underline; }
+.prose-lite code { @apply bg-sunken rounded px-1 text-[0.9em]; }
+.prose-lite pre { @apply bg-sunken rounded-lg p-3 overflow-x-auto; }
+.prose-lite blockquote { @apply border-l-2 border-line pl-3 text-muted; }
+.prose-lite table { @apply text-sm; }
+.prose-lite td, .prose-lite th { @apply border border-line px-2 py-1; }

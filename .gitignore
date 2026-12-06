@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-backend/
+dev-dist/
+.dev-data/
+.env.local
+.env.*.local
+.clasp.json
+.clasprc.json
+*.log
+
+# Local Claude Code settings
+.claude/

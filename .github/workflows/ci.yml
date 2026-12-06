@@ -1,0 +1,32 @@
+# On every push to main and every pull request: run the backend tests and type check, build the app, and attach the
+# one-file Apps Script bundle to the run. Netlify builds and publishes the site itself (see netlify.toml).
+name: Test and build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Bundle the Apps Script backend
+        run: npm run bundle:backend
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apps-script-backend
+          path: dist-backend
