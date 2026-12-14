@@ -122,7 +122,7 @@ function syncGmailNow(opts) {
       id: newId('spd'), date: date, type: p.type, amount: p.amount, merchant: merchant || (p.type === 'Income' ? 'Money in' : 'Payment'),
       categoryId: categoryId, method: p.method === 'Other' ? '' : p.method, accountId: accountId, status: status, source: 'Gmail', notes: '',
       refundFrom: '', refundStatus: '', refundedAt: '', userEdited: false, splitOf: '',
-      sourceId: id, sourceRef: p.ref, sourceText: String(body).replace(/\s+/g, ' ').split(/Received At:|_{5,}/)[0].replace(/^\s*From:\s*\S+\s*/, '').trim().slice(0, 300),
+      tags: p.type === 'Income' ? '' : autoTagFor(date), sourceId: id, sourceRef: p.ref, sourceText: String(body).replace(/\s+/g, ' ').split(/Received At:|_{5,}/)[0].replace(/^\s*From:\s*\S+\s*/, '').trim().slice(0, 300),
       createdAt: now, updatedAt: now, deletedAt: ''
     };
     Db.insert('Spends', row);

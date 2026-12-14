@@ -88,12 +88,12 @@ export const updateBuyItem = (id: string, c: Partial<BuyItem>) => update('update
 export const deleteBuyItem = (id: string) => remove('deleteBuyItem', 'buyList', id, 'Delete item');
 
 // Money
-export function createSpend(input: { amount: number; merchant: string; categoryId: string; date?: string; notes?: string; type?: EntryType; method?: PayMethod | ''; accountId?: string; refundFrom?: string }) {
+export function createSpend(input: { amount: number; merchant: string; categoryId: string; date?: string; notes?: string; type?: EntryType; method?: PayMethod | ''; accountId?: string; refundFrom?: string; tags?: string }) {
   const record: Spend = {
     id: newId('spd'), date: input.date || today(), type: input.type || 'Expense', amount: input.amount, merchant: input.merchant, categoryId: input.categoryId,
     method: input.method || '', accountId: input.accountId || '', status: 'Confirmed', source: 'Manual', notes: input.notes || '',
     refundFrom: (input.refundFrom || '').trim(), refundStatus: input.refundFrom && input.refundFrom.trim() ? 'Pending' : '', refundedAt: '',
-    userEdited: true, splitOf: '', ...audit()
+    userEdited: true, splitOf: '', tags: input.tags || '', ...audit()
   };
   return create<Spend>('createSpend', 'spends', record, record.type === 'Income' ? 'Add income' : 'Add spend');
 }
@@ -128,6 +128,7 @@ export function createProjectTask(projectId: string, title: string, dueDate = ''
   const order = s().tables.projectTasks.filter((t) => t.projectId === projectId && !t.deletedAt).length;
   return create<ProjectTask>('createProjectTask', 'projectTasks', { id: newId('ptk'), projectId, title, dueDate, stage: 'To do', done: false, doneAt: '', sortOrder: order, ...audit() }, `Add task “${title}”`);
 }
+export const updateProjectTask = (id: string, c: Partial<ProjectTask>) => update('updateProjectTask', 'projectTasks', id, c, 'Update task');
 export const deleteProjectTask = (id: string) => remove('deleteProjectTask', 'projectTasks', id, 'Delete task');
 export function setProjectTaskStage(task: ProjectTask, stage: TaskStage) {
   const done = stage === 'Done';

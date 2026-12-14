@@ -108,8 +108,8 @@ var SCHEMAS = {
   },
   Spends: {
     prefix: 'spd', entity: 'spend',
-    columns: audit({ id: 's', date: 's', type: 's', amount: 'n', merchant: 's', categoryId: 's', method: 's', accountId: 's', status: 's', source: 's', notes: 's', refundFrom: 's', refundStatus: 's', refundedAt: 's', userEdited: 'b', splitOf: 's', sourceId: 's', sourceRef: 's', sourceText: 's' }),
-    editable: ['date', 'type', 'amount', 'merchant', 'categoryId', 'method', 'accountId', 'status', 'notes', 'refundFrom', 'refundStatus'],
+    columns: audit({ id: 's', date: 's', type: 's', amount: 'n', merchant: 's', categoryId: 's', method: 's', accountId: 's', status: 's', source: 's', notes: 's', refundFrom: 's', refundStatus: 's', refundedAt: 's', userEdited: 'b', splitOf: 's', sourceId: 's', sourceRef: 's', sourceText: 's', tags: 's' }),
+    editable: ['date', 'type', 'amount', 'merchant', 'categoryId', 'method', 'accountId', 'status', 'notes', 'refundFrom', 'refundStatus', 'tags'],
     enums: { status: 'spendStatus', type: 'entryType', method: 'payMethod', refundStatus: 'refundStatus' }, dates: ['date'], refs: { categoryId: 'Categories', accountId: 'Accounts' }
   },
   /** Merchant or UPI ID (or any keyword in the message) → category and a friendly name. Checked first. */
@@ -125,8 +125,8 @@ var SCHEMAS = {
   },
   Project_Tasks: {
     prefix: 'ptk', entity: 'projectTask',
-    columns: audit({ id: 's', projectId: 's', title: 's', dueDate: 's', stage: 's', done: 'b', doneAt: 's', sortOrder: 'n' }),
-    editable: ['title', 'dueDate', 'sortOrder'], enums: {}, dates: ['dueDate'], refs: {}
+    columns: audit({ id: 's', projectId: 's', title: 's', dueDate: 's', notes: 's', stage: 's', done: 'b', doneAt: 's', sortOrder: 'n' }),
+    editable: ['title', 'dueDate', 'notes', 'sortOrder'], enums: {}, dates: ['dueDate'], refs: {}
   },
   Ideas: {
     prefix: 'idea', entity: 'idea',
@@ -249,6 +249,8 @@ var DEFAULT_SETTINGS = {
   reminders: { nightly: { enabled: true, hour: 21, email: true, calendar: true } },
   /** Expenses from bank alerts under this Gmail label (bank emails, or bank SMS forwarded to email). */
   gmail: { enabled: true, label: 'Expenses' },
+  /** While set, every new expense dated up to `until` (or with no end when blank) gets this tag, Gmail imports included. */
+  spendTag: { tag: '', until: '' },
   /** What makes a perfect day and week, and the yearly reading and film targets. */
   rewards: {
     day: { todoPct: 80, healthLogged: true, habitsMet: false, routine: 'none', routineSectionIds: [], spendLimits: [] },

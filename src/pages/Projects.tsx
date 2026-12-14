@@ -1,11 +1,11 @@
-import { ChevronLeft, ChevronRight, FolderKanban, Lightbulb, Rocket } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FolderKanban, Lightbulb, Pencil, Rocket } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Idea, IdeaStatus, Project, ProjectTask, TaskStage } from '../api/types';
 import { AddRow, DeleteButton, SyncMark } from '../components/bits';
 import { Card, Empty, Field, Modal, PageHeader, Progress, Segmented, Select } from '../components/ui';
 import { fmtDate } from '../lib/format';
 import { Logic, type ProjectState } from '../lib/logic';
-import { createIdea, createProject, createProjectTask, deleteIdea, deleteProject, deleteProjectTask, setProjectTaskStage, updateIdea, updateProject } from '../store/actions';
+import { createIdea, createProject, createProjectTask, deleteIdea, deleteProject, deleteProjectTask, setProjectTaskStage, updateIdea, updateProject, updateProjectTask } from '../store/actions';
 import { useStore, useToday } from '../store/useStore';
 
 const COLUMNS = ['New', 'In progress', 'Done'] as const;
@@ -21,6 +21,48 @@ function MoveButtons<T extends string>({ order, value, onMove, label }: { order:
       <button className="btn-ghost !min-h-0 !p-1" aria-label={`Move ${label} to ${order[i - 1]}`} disabled={i <= 0} onClick={() => onMove(order[i - 1])}><ChevronLeft size={15} /></button>
       <button className="btn-ghost !min-h-0 !p-1" aria-label={`Move ${label} to ${order[i + 1]}`} disabled={i < 0 || i >= order.length - 1} onClick={() => onMove(order[i + 1])}><ChevronRight size={15} /></button>
     </span>
+  );
+}
+
+/** A task on the board. Tap its title to rename it or change its due date and notes. */
+function TaskCard({ t, stage, today }: { t: ProjectTask; stage: TaskStage; today: string }) {
+  const [edit, setEdit] = useState<{ title: string; dueDate: string; notes: string } | null>(null);
+  const late = stage !== 'Done' && t.dueDate && t.dueDate < today;
+  const save = () => {
+    if (!edit || !edit.title.trim()) return;
+    const changes: Partial<ProjectTask> = {};
+    if (edit.title.trim() !== t.title) changes.title = edit.title.trim();
+    if (edit.dueDate !== (t.dueDate || '')) changes.dueDate = edit.dueDate;
+    if (edit.notes.trim() !== (t.notes || '')) changes.notes = edit.notes.trim();
+    if (Object.keys(changes).length) updateProjectTask(t.id, changes);
+    setEdit(null);
+  };
+  if (edit) return (
+    <li className="rounded-md bg-surface border border-accent p-2 space-y-1.5">
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="space-y-1.5">
+        <input autoFocus className="field !min-h-0 !py-1.5 text-sm" aria-label="Task title" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} onKeyDown={(e) => { if (e.key === 'Escape') setEdit(null); }} />
+        <input type="date" className="field !min-h-0 !py-1 text-xs" aria-label="Due date" value={edit.dueDate} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} />
+        <textarea className="field !min-h-0 !py-1.5 text-xs" rows={2} placeholder="Notes" aria-label="Notes" value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
+        <div className="flex gap-1.5 justify-end">
+          <button type="button" className="btn-ghost !min-h-0 !py-1 !px-2 text-xs" onClick={() => setEdit(null)}>Cancel</button>
+          <button className="btn-primary !min-h-0 !py-1 !px-2.5 text-xs" disabled={!edit.title.trim()}>Save</button>
+        </div>
+      </form>
+    </li>
+  );
+  return (
+    <li draggable onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)} className="rounded-md bg-surface border border-line p-2 cursor-grab active:cursor-grabbing">
+      <div className="flex items-start gap-1">
+        <button className={`flex-1 min-w-0 text-left text-sm break-words hover:underline ${stage === 'Done' ? 'line-through text-muted' : ''}`} title="Edit task" onClick={() => setEdit({ title: t.title, dueDate: t.dueDate || '', notes: t.notes || '' })}>{t.title}</button>
+        <button className="btn-ghost !min-h-0 !p-1 text-muted" aria-label={`Edit ${t.title}`} onClick={() => setEdit({ title: t.title, dueDate: t.dueDate || '', notes: t.notes || '' })}><Pencil size={13} /></button>
+        <DeleteButton label={`Delete ${t.title}`} onClick={() => deleteProjectTask(t.id)} />
+      </div>
+      {t.notes && <p className="text-xs text-muted mt-0.5 break-words whitespace-pre-line">{t.notes}</p>}
+      <div className="flex items-center justify-between gap-1">
+        <span className={`text-xs ${late ? 'text-critical font-medium' : 'text-faint'}`}>{t.dueDate ? `${late ? 'Overdue · ' : ''}${fmtDate(t.dueDate, today)}` : ''} <SyncMark id={t.id} /></span>
+        <MoveButtons order={STAGES} value={stage} label={t.title} onMove={(v) => setProjectTaskStage(t, v)} />
+      </div>
+    </li>
   );
 }
 
@@ -40,21 +82,7 @@ function TaskBoard({ project }: { project: Project }) {
               onDrop={(e) => { const t = mine.find((x) => x.id === e.dataTransfer.getData('text/task')); if (t && Logic.taskStage(t) !== stage) setProjectTaskStage(t, stage); }}>
               <h4 className="text-xs font-medium text-muted px-1 mb-1.5">{stage} · {list.length}</h4>
               <ul className="space-y-1.5">
-                {list.map((t: ProjectTask) => {
-                  const late = stage !== 'Done' && t.dueDate && t.dueDate < today;
-                  return (
-                    <li key={t.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/task', t.id)} className="rounded-md bg-surface border border-line p-2 cursor-grab active:cursor-grabbing">
-                      <div className="flex items-start gap-1">
-                        <span className={`flex-1 min-w-0 text-sm break-words ${stage === 'Done' ? 'line-through text-muted' : ''}`}>{t.title}</span>
-                        <DeleteButton label={`Delete ${t.title}`} onClick={() => deleteProjectTask(t.id)} />
-                      </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className={`text-xs ${late ? 'text-critical font-medium' : 'text-faint'}`}>{t.dueDate ? `${late ? 'Overdue · ' : ''}${fmtDate(t.dueDate, today)}` : ''} <SyncMark id={t.id} /></span>
-                        <MoveButtons order={STAGES} value={stage} label={t.title} onMove={(v) => setProjectTaskStage(t, v)} />
-                      </div>
-                    </li>
-                  );
-                })}
+                {list.map((t: ProjectTask) => <TaskCard key={t.id} t={t} stage={stage} today={today} />)}
               </ul>
             </div>
           );

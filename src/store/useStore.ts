@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS: Settings = {
   reminders: { nightly: { enabled: true, hour: 21, email: true, calendar: true } },
   cycle: { cycleLength: 28, periodLength: 5 },
   gmail: { enabled: true, label: 'Expenses' },
+  spendTag: { tag: '', until: '' },
   rewards: {
     day: { todoPct: 80, healthLogged: true, habitsMet: false, routine: 'none', routineSectionIds: [], spendLimits: [] },
     week: { perfectDays: 5, todoPct: 0 },

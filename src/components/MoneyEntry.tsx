@@ -3,6 +3,7 @@ import type { Account, AccountType, PayMethod, Tables } from '../api/types';
 import { spendCategories } from '../lib/format';
 import { Logic } from '../lib/logic';
 import { createAccount, createSpend, deleteAccount, updateAccount } from '../store/actions';
+import { autoTag, joinTags, TagInput } from './Tags';
 import { useStore, useToday } from '../store/useStore';
 import { AddRow, DeleteButton } from './bits';
 import { Segmented, Select } from './ui';
@@ -40,6 +41,9 @@ export function EntryForm({ date, autoFocus, onSaved }: { date?: string; autoFoc
   const [accountId, setAccountId] = useState((last.Expense && last.Expense.accountId) || '');
   const [refundable, setRefundable] = useState(false);
   const [refundFrom, setRefundFrom] = useState('');
+  // Tags stay set between entries, so a run of house-setup spends needs them once. They start from the tag you are tagging with now.
+  const settings = useStore((s) => s.settings);
+  const [tags, setTags] = useState(() => autoTag(settings, date || today));
   const people = useRefundPeople();
   const accounts = accountsFor(tables, method);
   const account = accounts.find((a) => a.id === accountId) ? accountId : (accounts[0] ? accounts[0].id : '');
@@ -54,7 +58,7 @@ export function EntryForm({ date, autoFocus, onSaved }: { date?: string; autoFoc
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!(+amount > 0)) return;
-    createSpend({ type: 'Expense', amount: +amount, merchant: what.trim(), categoryId: type === 'Invested' ? Logic.INVESTMENTS : categoryId, method, accountId: account, date: date || today, refundFrom: type === 'Expense' && refundable ? refundFrom.trim() : '' });
+    createSpend({ type: 'Expense', amount: +amount, merchant: what.trim(), categoryId: type === 'Invested' ? Logic.INVESTMENTS : categoryId, method, accountId: account, date: date || today, refundFrom: type === 'Expense' && refundable ? refundFrom.trim() : '', tags: joinTags([tags]) });
     try { localStorage.setItem(LAST, JSON.stringify({ ...readLast(), [type]: { method, accountId: account } })); } catch { /* only a convenience */ }
     setAmount(''); setWhat(''); setCategoryId(''); setRefundable(false); setRefundFrom('');
     onSaved?.();
@@ -80,6 +84,7 @@ export function EntryForm({ date, autoFocus, onSaved }: { date?: string; autoFoc
           {refundable && <RefundWho value={refundFrom} onChange={setRefundFrom} people={people} />}
         </div>
       )}
+      <TagInput value={tags} onChange={setTags} compact />
       <div className="flex gap-2">
         <Select ariaLabel="Account" className="flex-1 min-w-0" value={account} onChange={setAccountId} options={accounts.length ? accounts.map((a) => ({ value: a.id, label: a.name })) : [{ value: '', label: 'No accounts yet' }]} />
         <button className="btn-primary shrink-0" disabled={!(+amount > 0) || (refundable && type === 'Expense' && !refundFrom.trim())}>Add</button>

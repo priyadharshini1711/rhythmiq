@@ -3,6 +3,8 @@
 import LogicRaw from '../../backend/apps-script/Logic.js';
 import type { Affirmation, PeriodDay, Criterion, Evaluation, FoodDay, HealthGoal, MerchantRule, Project, ProjectTask, RoutineItem, RoutineLog, RoutinePlan, Settings, Spend, Tables, Todo, TodoList } from '../api/types';
 
+/** What one spending tag (e.g. House setup, Wedding) cost across all months. */
+export interface TagTotal { tag: string; total: number; count: number; first: string; last: string; months: { month: string; amount: number }[]; categories: { name: string; amount: number }[] }
 export interface RoutineDay { plan: RoutinePlan | null; items: { item: RoutineItem; done: boolean }[]; done: number; total: number }
 export interface PlanStats { byDate: Record<string, { done: number; total: number }>; pct: number | null; streak: number }
 export interface MoneyView {
@@ -54,6 +56,7 @@ export const Logic = LogicRaw as {
   projectColumn(p: Project): 'New' | 'In progress' | 'On hold' | 'Done'; dailyAffirmation(list: Affirmation[], date: string): Affirmation | null;
   budgetFor(settings: Partial<Settings> | undefined, month: string): { total: number; categories: Record<string, number>; fromMonth: string };
   buildMoney(data: Partial<Tables>, opts: Opts & { month?: string }): MoneyView; reviewQueue(spends: Spend[]): Spend[];
+  spendTags(s: Spend): string[]; tagTotals(data: Partial<Tables>): TagTotal[]; allTags(spends: Spend[]): string[];
   projectStatus(p: Project, tasks: ProjectTask[], today: string): ProjectState;
   buildHealth(data: Partial<Tables>, opts: Opts & { date?: string }): HealthView;
   PRIORITY_RANK: Record<string, number>; areaOf(t: Todo): string; todoPostponed(t: Todo, today: string): number; todoAge(t: Todo, today: string, tz?: string): number;

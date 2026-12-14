@@ -103,3 +103,17 @@ function checkVersion(tableName, id, payload) {
   }
   return current;
 }
+
+/** "house setup, Wedding ,house Setup" → "house setup, Wedding": trimmed, no repeats (any case), at most 10 tags of 40 characters. */
+function normaliseTags(tags) {
+  var list = (Array.isArray(tags) ? tags : String(tags || '').split(',')).map(function (t) { return String(t).trim().replace(/\s+/g, ' ').slice(0, 40); }).filter(Boolean);
+  var seen = {};
+  return list.filter(function (t) { var k = t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; }).slice(0, 10).join(', ');
+}
+
+/** The tag new expenses on this date get automatically, or ''. */
+function autoTagFor(date) {
+  var st = getSettingsObject().spendTag || {};
+  var tag = String(st.tag || '').trim();
+  return tag && (!st.until || !date || date <= st.until) ? normaliseTags(tag) : '';
+}

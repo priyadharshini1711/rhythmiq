@@ -636,6 +636,49 @@ var Logic = (function () {
     if (UPI_APPS[p.bank] && !p.last4) return p.bank;
     return [p.bank || 'Bank', p.accountType === 'Card' ? 'Card' : 'Bank', p.last4 ? '••' + p.last4 : ''].join(' ').replace(/\s+/g, ' ').trim();
   }
+  // ---------- Tags ----------
+  /** An entry's tags as a list: "House setup, Wedding" → ['House setup', 'Wedding']. */
+  function spendTags(s) {
+    return String((s && s.tags) || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+  }
+  /**
+   * Every tag and what it cost, across all months: total, number of entries, first and last date, a split by month and by
+   * category. Only money spent counts (income, transfers and ignored entries are left out). Most recently used first.
+   */
+  function tagTotals(data) {
+    var cats = {}, by = {};
+    (data.categories || []).forEach(function (c) { cats[c.id] = c.name; });
+    (data.spends || []).forEach(function (s) {
+      if (!counts(s) || s.type === 'Income' || s.categoryId === TRANSFERS) return;
+      var amt = +s.amount || 0;
+      spendTags(s).forEach(function (t) {
+        var k = t.toLowerCase();
+        var g = by[k] || (by[k] = { tag: t, total: 0, count: 0, first: s.date, last: s.date, months: {}, categories: {} });
+        g.total += amt; g.count++;
+        if (s.date < g.first) g.first = s.date;
+        if (s.date > g.last) g.last = s.date;
+        var m = (s.date || '').slice(0, 7), c = s.categoryId ? cats[s.categoryId] || 'Other' : 'Uncategorized';
+        g.months[m] = (g.months[m] || 0) + amt;
+        g.categories[c] = (g.categories[c] || 0) + amt;
+      });
+    });
+    var round = function (n) { return Math.round(n * 100) / 100; };
+    return Object.keys(by).map(function (k) {
+      var g = by[k];
+      return {
+        tag: g.tag, total: round(g.total), count: g.count, first: g.first, last: g.last,
+        months: Object.keys(g.months).sort().map(function (m) { return { month: m, amount: round(g.months[m]) }; }),
+        categories: Object.keys(g.categories).map(function (n) { return { name: n, amount: round(g.categories[n]) }; }).sort(function (a, b) { return b.amount - a.amount; })
+      };
+    }).sort(function (a, b) { return a.last === b.last ? b.total - a.total : a.last < b.last ? 1 : -1; });
+  }
+  /** Every tag used so far, for suggestions: most used first. */
+  function allTags(spends) {
+    var n = {}, name = {};
+    (spends || []).forEach(function (s) { if (live(s)) spendTags(s).forEach(function (t) { var k = t.toLowerCase(); n[k] = (n[k] || 0) + 1; name[k] = name[k] || t; }); });
+    return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; }).map(function (k) { return name[k]; });
+  }
+
   function reviewQueue(spends) {
     return (spends || []).filter(function (s) { return live(s) && s.status === 'Review'; })
       .sort(function (a, b) { return a.date === b.date ? (a.createdAt < b.createdAt ? -1 : 1) : a.date < b.date ? -1 : 1; });
@@ -719,7 +762,7 @@ var Logic = (function () {
     PRIORITY_RANK: PRIORITY_RANK, areaOf: areaOf, todoPostponed: todoPostponed, todoAge: todoAge, todoView: todoView,
     goalActiveOn: goalActiveOn, goalsToLog: goalsToLog, healthLogId: healthLogId, goalProgress: goalProgress,
     rewardSettings: rewardSettings, weekStart: weekStart, evaluateDay: evaluateDay, evaluateWeek: evaluateWeek, perfectStreak: perfectStreak,
-    cycleView: cycleView, counts: counts, matchRule: matchRule, parseBankEmail: parseBankEmail, accountName: accountName, periodTotals: periodTotals, monthTrend: monthTrend, moneyRange: moneyRange,
+    cycleView: cycleView, counts: counts, matchRule: matchRule, parseBankEmail: parseBankEmail, accountName: accountName, spendTags: spendTags, tagTotals: tagTotals, allTags: allTags, periodTotals: periodTotals, monthTrend: monthTrend, moneyRange: moneyRange,
     treatLog: treatLog, treatWeeks: treatWeeks
   };
 })();

@@ -59,7 +59,7 @@ ok('createSpend', { type: 'Income', amount: 85000, merchant: 'Salary', categoryI
 
 const site = ok('createProject', { name: 'Portfolio website', description: 'Personal site with case studies', goalDate: day(25) });
 [['Pick a design', -4, true], ['Write the about page', -1, false], ['Build the case-study pages', 10, false], ['Deploy', 20, false]]
-  .forEach(([title, n, isDone]) => { const t = ok('createProjectTask', { projectId: site.id, title, dueDate: day(n) }); if (isDone) ok('setProjectTaskDone', { id: t.id, done: true }); });
+  .forEach(([title, n, isDone]) => { const t = ok('createProjectTask', { projectId: site.id, title, dueDate: day(n) }); if (isDone) ok('setProjectTaskStage', { id: t.id, stage: 'Done' }); });
 const bot = ok('createProject', { name: 'Expense tracker bot', goalDate: day(60) });
 ok('createProjectTask', { projectId: bot.id, title: 'Sketch the commands', dueDate: day(5) });
 ok('createIdea', { title: 'Voice notes to tasks', notes: 'Record a voice note, transcribe it, create a to-do.', tags: 'ai, mobile' });
@@ -115,6 +115,11 @@ ok('createRecord', { table: 'books', record: { title: 'The Psychology of Money',
 [[-9, 'The Bear', 3], [-5, 'The Bear', 2], [-2, 'Severance', 1], [-1, 'Severance', 2]].forEach(([n, title, episodes]) => ok('createRecord', { table: 'series', record: { title, episodes, where: 'Hotstar', date: day(n) } }));
 b.state().properties.LAST_EVALUATED_DATE = day(-8);
 ok('runEvaluations');
+
+// A tag that spans two months, as a house setup would.
+ok('createSpend', { amount: 18500, merchant: 'Sofa', categoryId: 'cat_spend_shopping', method: 'Card', date: day(-35), tags: 'House setup' });
+ok('createSpend', { amount: 4200, merchant: 'Curtains', categoryId: 'cat_spend_shopping', method: 'UPI', date: day(-3), tags: 'House setup' });
+ok('createSpend', { amount: 2600, merchant: 'Painter', categoryId: 'cat_spend_other', method: 'Cash', date: day(-2), tags: 'House setup' });
 
 // Sample bank alerts in the local Gmail inbox (made up, in the format an SMS-forwarding app emails them). Press "Gmail" on the
 // Money page, or Sync now in Settings, to import them.

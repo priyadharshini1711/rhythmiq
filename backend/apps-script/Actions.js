@@ -221,6 +221,8 @@ Actions.createSpend = function (p) {
   row.refundStatus = row.refundFrom ? (row.refundStatus || 'Pending') : '';
   if (row.refundStatus === 'Received') row.refundedAt = now;
   row.amount = requireAmount(row.amount);
+  // Tags given (even none) are kept as given; otherwise an expense picks up the tag you are tagging with right now.
+  row.tags = p.tags !== undefined ? normaliseTags(p.tags) : row.type === 'Income' ? '' : autoTagFor(row.date);
   Db.insert('Spends', row);
   Db.log({ entityId: id, entityType: 'spend', action: row.type === 'Income' ? 'income_added' : 'spend_added', newValue: row.amount, notes: row.merchant });
   return row;
@@ -228,6 +230,7 @@ Actions.createSpend = function (p) {
 /** Changing a spend's category counts as reviewing it, and teaches the app that merchant. */
 Actions.updateSpend = function (p) {
   if (p.changes && p.changes.amount !== undefined) requireAmount(p.changes.amount);
+  if (p.changes && p.changes.tags !== undefined) p.changes.tags = normaliseTags(p.changes.tags);
   return updateRow('Spends', p, 'spend_updated', function (current, changes) {
     // Any edit from the app makes the row yours: automation never changes it again.
     var extra = 'categoryId' in changes && (current.status === 'Review' || current.status === 'Auto') && !('status' in changes) ? { status: 'Confirmed' } : {};
@@ -279,7 +282,12 @@ Actions.deleteProject = function (p) { return softDelete('Projects', p, 'project
 Actions.createProjectTask = function (p) {
   var projectId = requireId(p, 'projectId');
   if (!Db.exists('Projects', projectId)) throw new AppError('VALIDATION', 'Project not found', { field: 'projectId' });
-  return createRow('Project_Tasks', { projectId: projectId, title: '', dueDate: '', stage: 'To do', done: false, doneAt: '', sortOrder: Db.live('Project_Tasks').filter(function (t) { return t.projectId === projectId; }).length }, p, 'title', 'project_task_created');
+  return createRow('Project_Tasks', { projectId: projectId, title: '', dueDate: '', notes: '', stage: 'To do', done: false, doneAt: '', sortOrder: Db.live('Project_Tasks').filter(function (t) { return t.projectId === projectId; }).length }, p, 'title', 'project_task_created');
+};
+/** Renames a task, or changes its due date or notes. A title cannot be emptied. */
+Actions.updateProjectTask = function (p) {
+  if (p.changes && p.changes.title !== undefined) p.changes.title = requireText(p.changes.title, 'title');
+  return updateRow('Project_Tasks', p, 'project_task_updated');
 };
 /** Moves a task across the board. Done is kept in step with the Done column. */
 Actions.setProjectTaskStage = function (p) {

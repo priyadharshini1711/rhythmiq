@@ -1,14 +1,15 @@
-import { ArrowUpRight, BarChart3, CalendarDays, Check, ChevronLeft, ChevronRight, CreditCard, EyeOff, Gauge, HandCoins, PieChart, PiggyBank, Receipt, Repeat, RotateCcw, Scissors, Settings2, Sparkles, Tags, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowUpRight, BarChart3, CalendarDays, Check, ChevronLeft, ChevronRight, CreditCard, EyeOff, Gauge, HandCoins, PieChart, PiggyBank, Receipt, Repeat, RotateCcw, Scissors, Settings2, Sparkles, Tag, Tags, TrendingDown, TrendingUp, Wallet } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import type { EntryType, PayMethod, Spend } from '../api/types';
 import { DeleteButton, SyncMark } from '../components/bits';
 import { BarList, ChartCard, ColumnChart } from '../components/charts';
 import { CategoriesEditor, NewCategoryChip, addCategory } from '../components/Categories';
 import { GmailSyncButton } from '../components/Gmail';
+import { hasTag, joinTags, splitTags, TagChips, TagInput } from '../components/Tags';
 import { accountsFor, AccountsEditor, EntryForm, METHODS, RefundWho, useRefundPeople } from '../components/MoneyEntry';
 import { Card, Empty, Field, Modal, PageHeader, Progress, Segmented, Select } from '../components/ui';
 import { fmtDate, fmtDateLong, fmtMoney, fmtMonth, spendCategories } from '../lib/format';
-import { Logic, type MoneyRange } from '../lib/logic';
+import { Logic, type MoneyRange, type TagTotal } from '../lib/logic';
 import { confirmSpend, createAccount, deleteSpend, markRefundReceived, saveMerchantRule, saveSettings, splitSpend, updateSpend } from '../store/actions';
 import { useStore, useToday } from '../store/useStore';
 
@@ -69,13 +70,13 @@ function SplitModal({ spend, onClose }: { spend: Spend; onClose: () => void }) {
 
 function EntryModal({ spend, onClose }: { spend: Spend; onClose: () => void }) {
   const tables = useStore((s) => s.tables);
-  const [f, setF] = useState({ type: (spend.type || 'Expense') as EntryType, amount: String(spend.amount), merchant: spend.merchant, date: spend.date, categoryId: spend.categoryId, method: spend.method as PayMethod | '', accountId: spend.accountId, notes: spend.notes, refundFrom: spend.refundFrom || '', refundStatus: spend.refundStatus || '' });
+  const [f, setF] = useState({ type: (spend.type || 'Expense') as EntryType, amount: String(spend.amount), merchant: spend.merchant, date: spend.date, categoryId: spend.categoryId, method: spend.method as PayMethod | '', accountId: spend.accountId, notes: spend.notes, refundFrom: spend.refundFrom || '', refundStatus: spend.refundStatus || '', tags: spend.tags || '' });
   const people = useRefundPeople();
   const set = (p: Partial<typeof f>) => setF((c) => ({ ...c, ...p }));
   const save = () => {
-    const values = { ...f, amount: +f.amount, merchant: f.merchant.trim() };
+    const values = { ...f, amount: +f.amount, merchant: f.merchant.trim(), tags: joinTags([f.tags]) };
     const changes: Partial<Spend> = {};
-    (Object.keys(values) as (keyof typeof values)[]).forEach((k) => { if (values[k] !== (k === 'type' ? spend.type || 'Expense' : spend[k])) (changes as any)[k] = values[k]; });
+    (Object.keys(values) as (keyof typeof values)[]).forEach((k) => { if (values[k] !== (k === 'type' ? spend.type || 'Expense' : k === 'tags' ? spend.tags || '' : spend[k])) (changes as any)[k] = values[k]; });
     const { categoryId, ...rest } = changes;
     if (Object.keys(rest).length) updateSpend(spend, rest);
     if (categoryId !== undefined) categorise({ ...spend, ...rest }, categoryId);
@@ -119,6 +120,7 @@ function EntryModal({ spend, onClose }: { spend: Spend; onClose: () => void }) {
             </form>
           )}
         </Field>
+        {f.type !== 'Income' && <div className="col-span-2"><span className="label">Tags</span><TagInput value={f.tags} onChange={(v) => set({ tags: v })} /></div>}
         <div className="col-span-2"><Field label="Notes"><input className="field" value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Field></div>
         {f.type === 'Expense' && f.categoryId !== Logic.INVESTMENTS && (
           <div className="col-span-2 rounded-lg bg-sunken p-3 space-y-2">
@@ -168,7 +170,7 @@ function EntryRow({ s, showDate, onOpen }: { s: Spend; showDate?: boolean; onOpe
       <button className="flex flex-1 min-w-0 items-center justify-between gap-3 py-2 text-left" onClick={onOpen}>
         <span className="min-w-0">
           <span className="block text-sm truncate">{s.merchant || s.notes || (income ? 'Money in' : 'Spend')}</span>
-          <span className="block text-xs text-muted truncate">{bits.join(' · ')} {s.source && s.source !== 'Manual' && s.status !== 'Confirmed' && <span className={`chip !py-0 ${tone}`}>{STATUS_LABEL[s.status]}</span>} <SyncMark id={s.id} /></span>
+          <span className="block text-xs text-muted truncate">{bits.join(' · ')} <TagChips tags={s.tags} /> {s.source && s.source !== 'Manual' && s.status !== 'Confirmed' && <span className={`chip !py-0 ${tone}`}>{STATUS_LABEL[s.status]}</span>} <SyncMark id={s.id} /></span>
         </span>
         <span className={`text-sm font-medium tabular-nums shrink-0 ${income ? 'text-good' : invested ? 'text-accent' : s.categoryId === Logic.TRANSFERS || s.status === 'Ignored' ? 'text-faint line-through' : ''}`}>{income ? '+' : ''}{fmtMoney(+s.amount)}</span>
       </button>
@@ -334,6 +336,153 @@ function ReviewCard({ onOpen }: { onOpen: (s: Spend) => void }) {
     </Card>
   );
 }
+
+/** Money → Tags → "Tag new expenses": while on, every new expense (typed in or imported from Gmail) gets the tag. */
+function AutoTagCard() {
+  const settings = useStore((s) => s.settings);
+  const spends = useStore((s) => s.tables.spends);
+  const today = useToday();
+  const st = settings.spendTag || { tag: '', until: '' };
+  const [tag, setTag] = useState(st.tag);
+  const [until, setUntil] = useState(st.until);
+  const all = useMemo(() => Logic.allTags(spends), [spends]);
+  const on = !!st.tag && (!st.until || st.until >= today);
+  return (
+    <Card title={<span className="inline-flex items-center gap-1.5"><Tag size={15} /> Tag new expenses</span>}>
+      {on ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm flex-1 min-w-0">Every new expense{st.until ? ` until ${fmtDate(st.until, today)}` : ''} is tagged <b>{st.tag}</b>, Gmail imports included.</p>
+          <button className="btn-outline" onClick={() => { saveSettings({ spendTag: { tag: '', until: '' } }); setTag(''); setUntil(''); }}>Stop</button>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-muted mb-2">Going through a wedding season or setting up a new house? Turn this on and every new expense gets that tag, so you see what it cost in total.</p>
+          <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (tag.trim()) saveSettings({ spendTag: { tag: tag.trim(), until } }); }}>
+            <input className="field flex-1 min-w-[9rem]" list="auto-tag-list" placeholder="Tag, e.g. House setup" aria-label="Tag to add" value={tag} onChange={(e) => setTag(e.target.value)} />
+            <datalist id="auto-tag-list">{all.map((t) => <option key={t} value={t} />)}</datalist>
+            <input type="date" className="field !w-40" aria-label="Until (optional)" title="Until (optional)" min={today} value={until} onChange={(e) => setUntil(e.target.value)} />
+            <button className="btn-primary" disabled={!tag.trim()}>Start</button>
+          </form>
+          <p className="text-[11px] text-faint mt-1.5">Leave the date empty to keep it on until you stop it.</p>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Tick the expenses of any month that belong to this tag. */
+function TagPicker({ tag, onClose }: { tag: string; onClose: () => void }) {
+  const tables = useStore((s) => s.tables);
+  const today = useToday();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const list = useMemo(() => tables.spends.filter((s) => !s.deletedAt && s.status !== 'Ignored' && s.type !== 'Income' && s.categoryId !== Logic.TRANSFERS && s.date.slice(0, 7) === month)
+    .sort((a, b) => (a.date === b.date ? (a.createdAt < b.createdAt ? 1 : -1) : a.date < b.date ? 1 : -1)), [tables.spends, month]);
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
+  const isOn = (s: Spend) => (s.id in picked ? picked[s.id] : hasTag(s.tags, tag));
+  const changed = tables.spends.filter((s) => s.id in picked && picked[s.id] !== hasTag(s.tags, tag));
+  const save = () => {
+    changed.forEach((s) => updateSpend(s, { tags: picked[s.id] ? joinTags([...splitTags(s.tags), tag]) : joinTags(splitTags(s.tags).filter((t) => t.toLowerCase() !== tag.toLowerCase())) }));
+    onClose();
+  };
+  const cats = Object.fromEntries(tables.categories.map((c) => [c.id, c.name]));
+  return (
+    <Modal title={`Expenses tagged “${tag}”`} onClose={onClose} footer={<><button className="btn-ghost" onClick={onClose}>Cancel</button><button className="btn-primary" disabled={!changed.length} onClick={save}>Save{changed.length ? ` (${changed.length})` : ''}</button></>}>
+      <div className="flex items-center gap-1 mb-2">
+        <button className="btn-ghost !min-h-0 !p-1.5" aria-label="Previous month" onClick={() => setMonth(Logic.addMonths(`${month}-01`, -1).slice(0, 7))}><ChevronLeft size={17} /></button>
+        <span className="font-medium flex-1 text-center">{fmtMonth(month)}</span>
+        <button className="btn-ghost !min-h-0 !p-1.5" aria-label="Next month" disabled={month >= today.slice(0, 7)} onClick={() => setMonth(Logic.addMonths(`${month}-01`, 1).slice(0, 7))}><ChevronRight size={17} /></button>
+      </div>
+      <ul className="divide-y divide-line">
+        {list.map((s) => (
+          <li key={s.id}>
+            <label className="flex items-center gap-3 py-2 cursor-pointer">
+              <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={isOn(s)} onChange={(e) => setPicked({ ...picked, [s.id]: e.target.checked })} />
+              <span className="min-w-0 flex-1"><span className="block text-sm truncate">{s.merchant || 'Spend'}</span><span className="block text-xs text-muted truncate">{fmtDate(s.date, today)} · {cats[s.categoryId] || 'No category'}</span></span>
+              <span className="text-sm tabular-nums">{fmtMoney(+s.amount)}</span>
+            </label>
+          </li>
+        ))}
+        {!list.length && <li className="py-3 text-sm text-muted">No expenses in {fmtMonth(month)}.</li>}
+      </ul>
+    </Modal>
+  );
+}
+
+/** One tag in full: what it cost each month and by category, and every entry. Rename or remove it everywhere. */
+function TagDetail({ total, onOpen, onClose }: { total: TagTotal; onOpen: (s: Spend) => void; onClose: () => void }) {
+  const spends = useStore((s) => s.tables.spends);
+  const today = useToday();
+  const [picking, setPicking] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const entries = spends.filter((s) => !s.deletedAt && hasTag(s.tags, total.tag)).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const retag = (to: string) => {
+    entries.forEach((s) => updateSpend(s, { tags: joinTags(splitTags(s.tags).map((t) => (t.toLowerCase() === total.tag.toLowerCase() ? to : t)).filter(Boolean)) }));
+    onClose();
+  };
+  return (
+    <Card title={<span className="inline-flex items-center gap-1.5"><Tag size={15} /> {total.tag}</span>} action={<button className="btn-ghost !min-h-0 !py-1 !px-2 text-xs" onClick={onClose}>Close</button>}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="text-2xl font-semibold tabular-nums">{fmtMoney(total.total)}</span>
+        <span className="text-sm text-muted">{total.count} {total.count === 1 ? 'expense' : 'expenses'} · {total.first === total.last ? fmtDate(total.first, today) : `${fmtDate(total.first, today)} – ${fmtDate(total.last, today)}`}</span>
+      </div>
+      <div className="grid sm:grid-cols-2 gap-4 mt-4">
+        <div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">By month</h3><BarList rows={total.months.map((m) => ({ key: m.month, label: fmtMonth(m.month), value: m.amount }))} format={fmtMoney} /></div>
+        <div><h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">By category</h3><BarList rows={total.categories.map((c) => ({ key: c.name, label: c.name, value: c.amount }))} format={fmtMoney} color="var(--s2)" /></div>
+      </div>
+      <div className="flex flex-wrap gap-2 mt-4">
+        <button className="btn-outline" onClick={() => setPicking(true)}><Check size={14} /> Pick expenses</button>
+        {renaming === null ? <button className="btn-ghost" onClick={() => setRenaming(total.tag)}>Rename</button> : (
+          <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (renaming.trim() && renaming.trim() !== total.tag) retag(renaming.trim()); else setRenaming(null); }}>
+            <input autoFocus className="field !w-40" aria-label="New tag name" value={renaming} onChange={(e) => setRenaming(e.target.value)} />
+            <button className="btn-primary !px-2.5" disabled={!renaming.trim()}>Save</button>
+          </form>
+        )}
+        <button className="btn-ghost !text-critical" onClick={() => { if (window.confirm(`Remove the tag “${total.tag}” from ${entries.length} ${entries.length === 1 ? 'expense' : 'expenses'}? The expenses stay.`)) retag(''); }}>Remove tag</button>
+      </div>
+      <ul className="divide-y divide-line mt-3">{entries.map((s) => <EntryRow key={s.id} s={s} showDate onOpen={() => onOpen(s)} />)}</ul>
+      {picking && <TagPicker tag={total.tag} onClose={() => setPicking(false)} />}
+    </Card>
+  );
+}
+
+/** Tags add up across months, unlike categories: what the house setup or the wedding season cost in total. */
+function TagsTab({ onOpen }: { onOpen: (s: Spend) => void }) {
+  const tables = useStore((s) => s.tables);
+  const totals = useMemo(() => Logic.tagTotals(tables), [tables]);
+  // A new tag has no expenses yet, so naming it goes straight to picking some.
+  const [open, setOpen] = useState<string | null>(null);
+  const [newTag, setNewTag] = useState<string | null>(null);
+  const current = totals.find((t) => t.tag.toLowerCase() === (open || '').toLowerCase());
+  return (
+    <div className="space-y-4">
+      <AutoTagCard />
+      {current ? <TagDetail key={current.tag} total={current} onOpen={onOpen} onClose={() => setOpen(null)} /> : (
+        <Card title="Your tags" action={<button className="btn-ghost !min-h-0 !py-1 !px-2 text-xs" onClick={() => setNewTag('')}>+ New tag</button>}>
+          {newTag !== null && (
+            <form className="flex gap-2 mb-3" onSubmit={(e) => { e.preventDefault(); if (newTag.trim()) { setOpen(newTag.trim()); setNewTag(null); } }}>
+              <input autoFocus className="field flex-1" placeholder="Tag name, e.g. Wedding" aria-label="New tag name" value={newTag} onChange={(e) => setNewTag(e.target.value)} />
+              <button className="btn-primary" disabled={!newTag.trim()}>Next</button>
+            </form>
+          )}
+          {totals.length === 0 ? <Empty icon={<Tag size={24} />} title="No tags yet">Tag expenses with things like House setup or Wedding: open an expense and add a tag, or use Pick expenses. A tag adds up across months, so you see what the whole thing cost.</Empty> : (
+            <ul className="divide-y divide-line">
+              {totals.map((t) => (
+                <li key={t.tag}>
+                  <button className="flex w-full items-center justify-between gap-3 py-2.5 text-left" onClick={() => setOpen(t.tag)}>
+                    <span className="min-w-0"><span className="block text-sm font-medium truncate">{t.tag}</span><span className="block text-xs text-muted">{t.count} {t.count === 1 ? 'expense' : 'expenses'} · {t.first.slice(0, 7) === t.last.slice(0, 7) ? fmtMonth(t.first.slice(0, 7)) : `${fmtMonth(t.first.slice(0, 7))} – ${fmtMonth(t.last.slice(0, 7))}`}</span></span>
+                    <span className="text-sm font-semibold tabular-nums">{fmtMoney(t.total)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+      {open && !current && <TagPicker tag={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
 
 function MonthTab({ onOpen }: { onOpen: (s: Spend) => void }) {
   const tables = useStore((s) => s.tables);
@@ -586,15 +735,15 @@ function RefundsTab({ onOpen }: { onOpen: (s: Spend) => void }) {
 export default function MoneyPage() {
   const review = useStore((s) => Logic.reviewQueue(s.tables.spends).length);
   const owed = useStore((s) => Logic.refunds(s.tables.spends).total);
-  const [tab, setTab] = useState<'day' | 'week' | 'month' | 'insights' | 'refunds'>('day');
+  const [tab, setTab] = useState<'day' | 'week' | 'month' | 'tags' | 'insights' | 'refunds'>('day');
   const [editing, setEditing] = useState<Spend | null>(null);
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [catsOpen, setCatsOpen] = useState(false);
   return (
     <div className="space-y-4">
       <PageHeader title="Money" actions={<><GmailSyncButton /><button className="btn-outline" onClick={() => setCatsOpen(true)}><Tags size={15} /> Categories</button><button className="btn-outline" onClick={() => setAccountsOpen(true)}><CreditCard size={15} /> Accounts</button></>} />
-      <Segmented value={tab} onChange={setTab} ariaLabel="View" options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: review ? `Month · ${review}` : 'Month' }, { value: 'insights', label: <span className="inline-flex items-center gap-1"><BarChart3 size={13} /> Insights</span> }, { value: 'refunds', label: owed ? `Refunds · ${fmtMoney(owed)}` : 'Refunds' }]} />
-      {tab === 'day' ? <DayTab onOpen={setEditing} /> : tab === 'week' ? <WeekTab onOpen={setEditing} /> : tab === 'month' ? <MonthTab onOpen={setEditing} /> : tab === 'insights' ? <InsightsTab /> : <RefundsTab onOpen={setEditing} />}
+      <Segmented value={tab} onChange={setTab} ariaLabel="View" options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: review ? `Month · ${review}` : 'Month' }, { value: 'tags', label: <span className="inline-flex items-center gap-1"><Tag size={13} /> Tags</span> }, { value: 'insights', label: <span className="inline-flex items-center gap-1"><BarChart3 size={13} /> Insights</span> }, { value: 'refunds', label: owed ? `Refunds · ${fmtMoney(owed)}` : 'Refunds' }]} />
+      {tab === 'day' ? <DayTab onOpen={setEditing} /> : tab === 'week' ? <WeekTab onOpen={setEditing} /> : tab === 'month' ? <MonthTab onOpen={setEditing} /> : tab === 'tags' ? <TagsTab onOpen={setEditing} /> : tab === 'insights' ? <InsightsTab /> : <RefundsTab onOpen={setEditing} />}
       {editing && <EntryModal key={editing.id} spend={editing} onClose={() => setEditing(null)} />}
       {accountsOpen && <Modal title="Accounts and cards" onClose={() => setAccountsOpen(false)}><AccountsEditor /></Modal>}
       {catsOpen && <Modal title="Money categories" onClose={() => setCatsOpen(false)}><CategoriesEditor /></Modal>}

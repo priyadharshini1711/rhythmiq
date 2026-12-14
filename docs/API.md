@@ -16,7 +16,7 @@ Every write holds a script lock and is validated on the server. A repeated `requ
 | Goals | `createGoal`, `updateGoal`, `deleteGoal` |
 | Buy list | `createBuyItem`, `updateBuyItem`, `deleteBuyItem`, `markBought` (`id`, `recordSpend`, `amount`, `categoryId`, `actualPrice`) |
 | Money | `createSpend` (`type`, `amount`, `merchant`, `categoryId`, `method`, `accountId`, `date`), `updateSpend`, `deleteSpend`, `confirmSpends` (`ids`), `createCategory` (`name`, `domain`), `updateCategory`, `deleteCategory`, `createAccount` (`name`, `type`), `updateAccount`, `deleteAccount`, `markRefundsReceived` (`ids`), `splitSpend` (`id`, `parts[]` of `amount`, `categoryId`, `notes`), `saveMerchantRule` (`pattern`, `categoryId`, `friendlyName`) |
-| Projects | `createProject`, `updateProject`, `deleteProject`, `createProjectTask`, `setProjectTaskStage` (`id`, `stage`), `deleteProjectTask`, `createIdea`, `updateIdea`, `deleteIdea`, `startIdeaAsProject` |
+| Projects | `createProject`, `updateProject`, `deleteProject`, `createProjectTask`, `updateProjectTask` (`title`, `dueDate`, `notes`), `setProjectTaskStage` (`id`, `stage`), `deleteProjectTask`, `createIdea`, `updateIdea`, `deleteIdea`, `startIdeaAsProject` |
 | Health | `logWeight`, `deleteWeight`, `saveFoodDay` (`date`, `notes`, `calories`, `protein`), `createFood`, `deleteFood` |
 | Affirmations | `createAffirmation`, `updateAffirmation`, `deleteAffirmation` |
 | Simple lists | `createRecord` (`table`, `record`), `updateRecord` (`table`, `id`, `changes`), `deleteRecord` (`table`, `id`) for `areas`, `routineSections`, `buyCategories`, `merchantRules`, `healthGoals`, `rewardTypes`, `books`, `movies`, `series`, `customRewards`, `customRewardLogs` |

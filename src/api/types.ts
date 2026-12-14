@@ -26,10 +26,10 @@ export type EntryType = 'Expense' | 'Income';
 export type PayMethod = 'Cash' | 'Card' | 'UPI' | 'Net banking' | 'Other';
 export type AccountType = 'Bank' | 'Card' | 'Cash' | 'Wallet';
 export interface Account extends Audit { id: string; name: string; type: AccountType; sortOrder: Num }
-export interface Spend extends Audit { id: string; date: string; type: EntryType | ''; amount: Num; merchant: string; categoryId: string; method: PayMethod | ''; accountId: string; status: SpendStatus; source: string; notes: string; refundFrom: string; refundStatus: '' | 'Pending' | 'Received'; refundedAt: string; userEdited: boolean; splitOf: string; sourceId?: string; sourceRef?: string; sourceText?: string }
+export interface Spend extends Audit { id: string; date: string; type: EntryType | ''; amount: Num; merchant: string; categoryId: string; method: PayMethod | ''; accountId: string; status: SpendStatus; source: string; notes: string; refundFrom: string; refundStatus: '' | 'Pending' | 'Received'; refundedAt: string; userEdited: boolean; splitOf: string; sourceId?: string; sourceRef?: string; sourceText?: string; tags?: string }
 export interface MerchantRule extends Audit { id: string; pattern: string; categoryId: string; friendlyName: string; sortOrder: Num }
 export interface Project extends Audit { id: string; name: string; description: string; goalDate: string; status: ProjectStatus; completedAt: string }
-export interface ProjectTask extends Audit { id: string; projectId: string; title: string; dueDate: string; stage: TaskStage | ''; done: boolean; doneAt: string; sortOrder: Num }
+export interface ProjectTask extends Audit { id: string; projectId: string; title: string; dueDate: string; notes?: string; stage: TaskStage | ''; done: boolean; doneAt: string; sortOrder: Num }
 export interface Idea extends Audit { id: string; title: string; notes: string; tags: string; status: IdeaStatus; projectId: string }
 export interface WeightEntry extends Audit { id: string; date: string; weight: Num; notes: string }
 export interface FoodDay extends Audit { id: string; date: string; notes: string; calories: Num; protein: Num }
@@ -60,6 +60,7 @@ export interface Settings {
   reminders: { nightly: { enabled: boolean; hour: number; email: boolean; calendar: boolean } };
   cycle: { cycleLength: number; periodLength: number };
   gmail: { enabled: boolean; label: string };
+  spendTag: { tag: string; until: string };
   rewards: {
     day: { todoPct: number; healthLogged: boolean; habitsMet: boolean; routine: 'none' | 'all' | 'sections'; routineSectionIds: string[]; spendLimits: { categoryId: string; max: number }[] };
     week: { perfectDays: number; todoPct: number };
